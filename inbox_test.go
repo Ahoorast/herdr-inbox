@@ -79,7 +79,7 @@ func TestDeliverSendsAnswerAndMarksAnswered(t *testing.T) {
 	if _, err := store.Deliver(q.ID, Answer{Choice: "B", Note: "ship it"}); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"agent", "prompt", "w1:p2", "[inbox] Answer to \"Pick\": B\nNote: ship it"}
+	want := []string{"agent", "prompt", "w1:p2", "[inbox] Reply to \"Pick\": B\nship it"}
 	if got := recordedArgs(t, argsFile); strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Fatalf("herdr args = %q, want %q", got, want)
 	}
@@ -89,6 +89,20 @@ func TestDeliverSendsAnswerAndMarksAnswered(t *testing.T) {
 	}
 	if qs, _ := store.Pending(); len(qs) != 0 {
 		t.Fatalf("answered question still pending")
+	}
+}
+
+func TestNoteOnlyReply(t *testing.T) {
+	store := Store{Dir: t.TempDir()}
+	q := askOne(t, store, "--title", "Pick", "--option", "A", "--option", "B")
+	argsFile := fakeHerdr(t, `{"result":{}}`, 0)
+
+	if _, err := store.Deliver(q.ID, Answer{Note: "let's talk first"}); err != nil {
+		t.Fatal(err)
+	}
+	want := "[inbox] Reply to \"Pick\": let's talk first"
+	if got := recordedArgs(t, argsFile); got[len(got)-1] != want {
+		t.Fatalf("prompt = %q, want %q", got[len(got)-1], want)
 	}
 }
 

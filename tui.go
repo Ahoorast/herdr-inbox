@@ -10,7 +10,6 @@ import (
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/list"
 	"github.com/charmbracelet/bubbles/textarea"
-	"github.com/charmbracelet/bubbles/textinput"
 	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/glamour"
@@ -22,7 +21,6 @@ type mode int
 const (
 	browsing mode = iota
 	picking
-	typingCustom
 	typingNote
 	confirmingDismiss
 	showingHelp
@@ -73,8 +71,8 @@ const helpText = `inbox keys
 full-width preview: j/k g/G ctrl-d/u scroll, tab or esc back
 
 answer picker
-  j/k enter, 1-9   pick an option     c   write a custom answer
-  n                add a note         esc back
+  j/k enter, 1-9   pick an option     s   send the note alone
+  n                write a note       esc back
 
 text input: enter sends, alt+enter new line, esc back
 ctrl-d/u scroll the question while answering
@@ -82,11 +80,10 @@ ctrl-d/u scroll the question while answering
 press any key to close`
 
 type model struct {
-	store  Store
-	list   list.Model
-	vp     viewport.Model
-	note   textinput.Model
-	custom textarea.Model
+	store Store
+	list  list.Model
+	vp    viewport.Model
+	note  textarea.Model
 
 	mode        mode
 	zoomed      bool
@@ -112,14 +109,12 @@ func runTUI(store Store) error {
 	l.KeyMap.NextPage = key.NewBinding(key.WithKeys("right", "l", "pgdown", "f"))
 	l.KeyMap.PrevPage = key.NewBinding(key.WithKeys("left", "h", "pgup", "b"))
 
-	note := textinput.New()
-	note.Placeholder = "note sent with your choice"
-	custom := textarea.New()
-	custom.Placeholder = "your answer"
-	custom.ShowLineNumbers = false
-	custom.KeyMap.InsertNewline = key.NewBinding(key.WithKeys("alt+enter"))
+	note := textarea.New()
+	note.Placeholder = "your note"
+	note.ShowLineNumbers = false
+	note.KeyMap.InsertNewline = key.NewBinding(key.WithKeys("alt+enter"))
 
-	m := model{store: store, list: l, vp: viewport.New(0, 0), note: note, custom: custom}
+	m := model{store: store, list: l, vp: viewport.New(0, 0), note: note}
 	m.reload()
 	_, err := tea.NewProgram(m, tea.WithAltScreen()).Run()
 	return err
@@ -189,8 +184,7 @@ func (m *model) resize() {
 	listW, previewW, bodyH := m.layout()
 	m.list.SetSize(listW, bodyH)
 	m.vp.Width, m.vp.Height = previewW, bodyH
-	m.custom.SetWidth(previewW - 4)
-	m.note.Width = previewW - 6
+	m.note.SetWidth(previewW - 4)
 	m.previewKey = ""
 	m.refreshPreview()
 }
@@ -253,11 +247,8 @@ func (m *model) renderPreview(q Question) string {
 		b.WriteString("\n" + errorStyle.Render("Delivery failed: "+q.LastError) + "\n")
 	}
 	if q.Draft != nil {
-		b.WriteString(errorStyle.Render(fmt.Sprintf("Undelivered answer: %s", q.Draft.Choice)))
-		if q.Draft.Note != "" {
-			b.WriteString(errorStyle.Render(" (note: " + q.Draft.Note + ")"))
-		}
-		b.WriteString("\n" + dimStyle.Render("r retries it · o jumps to the agent") + "\n")
+		b.WriteString(errorStyle.Render("Undelivered: "+answerMessage(q, *q.Draft)) + "\n")
+		b.WriteString(dimStyle.Render("r retries it · o jumps to the agent") + "\n")
 	}
 	return b.String()
 }
@@ -312,7 +303,7 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, tea.Quit
 	}
 	q, ok := m.selected()
-	answering := m.mode == picking || m.mode == typingCustom || m.mode == typingNote
+	answering := m.mode == picking || m.mode == typingNote
 	if s := msg.String(); answering && (s == "ctrl+d" || s == "ctrl+u") {
 		m.scrollPreview(msg)
 		return m, nil
@@ -340,26 +331,16 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		switch msg.String() {
 		case "enter":
 			m.pendingNote = strings.TrimSpace(m.note.Value())
-			m.mode = picking
-		case "esc":
-			m.mode = picking
-		default:
-			var cmd tea.Cmd
-			m.note, cmd = m.note.Update(msg)
-			return m, cmd
-		}
-		return m, nil
-
-	case typingCustom:
-		switch msg.String() {
-		case "enter":
-			text := strings.TrimSpace(m.custom.Value())
-			if text == "" || !ok {
+			if !ok || !q.Free {
+				m.mode = picking
+				return m, nil
+			}
+			if m.pendingNote == "" {
 				return m, nil
 			}
 			m.mode = browsing
 			m.status = "Sending…"
-			return m, m.deliver(q.ID, Answer{Choice: text, Note: m.pendingNote})
+			return m, m.deliver(q.ID, Answer{Note: m.pendingNote})
 		case "esc":
 			if q.Free {
 				m.mode = browsing
@@ -369,7 +350,7 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		var cmd tea.Cmd
-		m.custom, cmd = m.custom.Update(msg)
+		m.note, cmd = m.note.Update(msg)
 		return m, cmd
 
 	case picking:
@@ -385,16 +366,19 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.pickCursor = max(m.pickCursor-1, 0)
 		case "enter":
 			return m.pick(q, m.pickCursor)
-		case "c":
-			m.custom.Reset()
-			m.custom.Focus()
-			m.mode = typingCustom
-			return m, textarea.Blink
 		case "n":
 			m.note.SetValue(m.pendingNote)
 			m.note.Focus()
 			m.mode = typingNote
-			return m, textinput.Blink
+			return m, textarea.Blink
+		case "s":
+			if m.pendingNote == "" {
+				m.status = "Add a note with n first."
+				return m, nil
+			}
+			m.mode = browsing
+			m.status = "Sending…"
+			return m, m.deliver(q.ID, Answer{Note: m.pendingNote})
 		case "esc", "q":
 			m.mode = browsing
 		default:
@@ -428,9 +412,9 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		m.pendingNote = ""
 		if q.Free {
-			m.custom.Reset()
-			m.custom.Focus()
-			m.mode = typingCustom
+			m.note.Reset()
+			m.note.Focus()
+			m.mode = typingNote
 			return m, textarea.Blink
 		}
 		m.pickCursor = max(0, slices.Index(q.Options, q.Recommended))
@@ -492,13 +476,14 @@ func (m model) panel(q Question) string {
 		if m.pendingNote != "" {
 			b.WriteString(dimStyle.Render("note: "+m.pendingNote) + "\n")
 		}
-		b.WriteString(dimStyle.Render("enter/1-9 send · c custom · n note · esc back"))
+		b.WriteString(dimStyle.Render("enter/1-9 send · n note · s send note alone · esc back"))
 		return panelStyle.Render(b.String())
-	case typingCustom:
-		return panelStyle.Render("Your answer:\n" + m.custom.View() + "\n" +
-			dimStyle.Render("enter send · alt+enter newline · esc back"))
 	case typingNote:
-		return panelStyle.Render("Note:\n" + m.note.View() + "\n" + dimStyle.Render("enter keep · esc cancel"))
+		enter := "enter keep"
+		if q.Free {
+			enter = "enter send"
+		}
+		return panelStyle.Render("Note:\n" + m.note.View() + "\n" + dimStyle.Render(enter+" · alt+enter newline · esc back"))
 	case confirmingDismiss:
 		return panelStyle.Render("Dismiss this question? Nothing is sent to the agent. (y/n)")
 	}

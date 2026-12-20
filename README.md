@@ -25,7 +25,7 @@ Questions live as JSON files in `$XDG_STATE_HOME/inbox/questions/`
 | --- | --- |
 | `j`/`k`, `g`/`G` | move |
 | `/`, `esc` | fuzzy filter (title, body, agent, repo), clear it |
-| `enter` | answer: `j`/`k`+`enter` or `1`-`9` picks, `c` custom answer, `n` note |
+| `enter` | answer: `j`/`k`+`enter` or `1`-`9` picks, `n` writes a note sent with the pick, `s` sends the note alone |
 | `o` | jump to the asking agent (`herdr agent focus`) |
 | `d` | dismiss, nothing is sent |
 | `r` | retry an answer whose delivery failed |
@@ -33,8 +33,8 @@ Questions live as JSON files in `$XDG_STATE_HOME/inbox/questions/`
 | `tab` | full-width preview: `j`/`k`, `g`/`G` scroll, `tab`/`esc` back |
 | `?`, `q` | help, quit |
 
-Delivery runs `herdr agent prompt <pane> "[inbox] Answer to \"<title>\": <choice>"`
-(plus `\nNote: <note>`). A question is marked answered only after herdr accepts
+Delivery runs `herdr agent prompt <pane> "[inbox] Reply to \"<title>\": <choice>\n<note>"`
+(either part may be missing). A question is marked answered only after herdr accepts
 the prompt. On failure it stays pending with the error and the undelivered answer
 shown, ready for `r`. `INBOX_HERDR_BIN` overrides the herdr binary.
 
