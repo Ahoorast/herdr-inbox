@@ -18,10 +18,11 @@ After running this, END YOUR TURN. The user answers in the inbox TUI whenever
 they get to it (minutes or days later), and the answer is typed into this pane
 as your next prompt, in the form:
 
-  [inbox] Answer to "TITLE": CHOICE
-  Note: NOTE            (only if the user added one)
+  [inbox] Reply to "TITLE": CHOICE
+  NOTE
 
-CHOICE is one of your option labels, or free text if the user wrote their own.
+CHOICE is one of your option labels, NOTE is free text from the user. Either
+can be missing.
 
 Flags:
   --title TEXT      Short one-line title shown in the list (required).
