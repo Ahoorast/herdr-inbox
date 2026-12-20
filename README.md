@@ -29,7 +29,8 @@ Questions live as JSON files in `$XDG_STATE_HOME/inbox/questions/`
 | `o` | jump to the asking agent (`herdr agent focus`) |
 | `d` | dismiss, nothing is sent |
 | `r` | retry an answer whose delivery failed |
-| `ctrl-d`/`ctrl-u` | scroll preview |
+| `ctrl-d`/`ctrl-u` | scroll preview (also while answering) |
+| `tab` | full-width preview: `j`/`k`, `g`/`G` scroll, `tab`/`esc` back |
 | `?`, `q` | help, quit |
 
 Delivery runs `herdr agent prompt <pane> "[inbox] Answer to \"<title>\": <choice>"`

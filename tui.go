@@ -67,13 +67,17 @@ const helpText = `inbox keys
   /             fuzzy filter         o       jump to the asking agent
   esc           clear filter         d       dismiss (nothing is sent)
   ctrl-d/u      scroll preview       r       retry an undelivered answer
-  q             quit                 ?       this help
+  tab           full-width preview   ?       this help
+  q             quit
+
+full-width preview: j/k g/G ctrl-d/u scroll, tab or esc back
 
 answer picker
   j/k enter, 1-9   pick an option     c   write a custom answer
   n                add a note         esc back
 
 text input: enter sends, alt+enter new line, esc back
+ctrl-d/u scroll the question while answering
 
 press any key to close`
 
@@ -85,6 +89,7 @@ type model struct {
 	custom textarea.Model
 
 	mode        mode
+	zoomed      bool
 	pickCursor  int
 	pendingNote string
 	status      string
@@ -149,8 +154,35 @@ func (m *model) reload() {
 }
 
 func (m *model) layout() (listW, previewW, bodyH int) {
-	listW = m.width * 40 / 100
+	if !m.zoomed {
+		listW = m.width * 40 / 100
+	}
 	return listW, m.width - listW - 2, m.height - 2
+}
+
+// previewHeight leaves room for the answer panel, so scrolling can reach the last line above it.
+func (m *model) previewHeight() int {
+	_, _, bodyH := m.layout()
+	if q, ok := m.selected(); ok {
+		if p := m.panel(q); p != "" {
+			return max(bodyH-lipgloss.Height(p), 1)
+		}
+	}
+	return bodyH
+}
+
+func (m *model) scrollPreview(msg tea.KeyMsg) {
+	full := m.vp.Height
+	m.vp.Height = m.previewHeight()
+	switch msg.String() {
+	case "g":
+		m.vp.GotoTop()
+	case "G":
+		m.vp.GotoBottom()
+	default:
+		m.vp, _ = m.vp.Update(msg)
+	}
+	m.vp.Height = full
 }
 
 func (m *model) resize() {
@@ -280,6 +312,11 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, tea.Quit
 	}
 	q, ok := m.selected()
+	answering := m.mode == picking || m.mode == typingCustom || m.mode == typingNote
+	if s := msg.String(); answering && (s == "ctrl+d" || s == "ctrl+u") {
+		m.scrollPreview(msg)
+		return m, nil
+	}
 	switch m.mode {
 	case showingHelp:
 		m.mode = browsing
@@ -377,6 +414,14 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, tea.Quit
 	case "?":
 		m.mode = showingHelp
+	case "tab":
+		m.zoomed = !m.zoomed
+		m.resize()
+	case "esc":
+		if m.zoomed {
+			m.zoomed = false
+			m.resize()
+		}
 	case "enter":
 		if !ok {
 			return m, nil
@@ -403,11 +448,13 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.status = "Retrying…"
 			return m, m.deliver(q.ID, *q.Draft)
 		}
-	case "ctrl+d":
-		m.vp.HalfPageDown()
-	case "ctrl+u":
-		m.vp.HalfPageUp()
+	case "ctrl+d", "ctrl+u":
+		m.scrollPreview(msg)
 	default:
+		if m.zoomed {
+			m.scrollPreview(msg)
+			return m, nil
+		}
 		return m.updateList(msg)
 	}
 	return m, nil
@@ -470,20 +517,27 @@ func (m model) View() string {
 		body = lipgloss.Place(m.width, bodyH, lipgloss.Center, lipgloss.Center, panelStyle.Render(helpText))
 	} else {
 		vp := m.vp
+		vp.Height = m.previewHeight()
 		right := vp.View()
 		if q, ok := m.selected(); ok {
 			if p := m.panel(q); p != "" {
-				vp.Height = max(bodyH-lipgloss.Height(p), 1)
 				right = lipgloss.JoinVertical(lipgloss.Left, vp.View(), p)
 			}
 		}
-		left := lipgloss.NewStyle().Width(listW).Height(bodyH).Render(m.list.View())
 		right = previewStyle.Width(previewW + 1).Height(bodyH).MaxHeight(bodyH).Render(right)
-		body = lipgloss.JoinHorizontal(lipgloss.Top, left, right)
+		if m.zoomed {
+			body = right
+		} else {
+			left := lipgloss.NewStyle().Width(listW).Height(bodyH).Render(m.list.View())
+			body = lipgloss.JoinHorizontal(lipgloss.Top, left, right)
+		}
 	}
 	status := m.status
 	if status == "" {
-		status = statusStyle.Render("enter answer · o jump · d dismiss · / filter · ? help · q quit")
+		status = statusStyle.Render("enter answer · tab full preview · o jump · d dismiss · / filter · ? help · q quit")
+		if m.zoomed {
+			status = statusStyle.Render("j/k g/G ctrl-d/u scroll · enter answer · tab/esc back · ? help")
+		}
 	}
 	return lipgloss.JoinVertical(lipgloss.Left, header, body, status)
 }
