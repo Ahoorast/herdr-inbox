@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strconv"
@@ -74,7 +75,8 @@ full-width preview: j/k g/G ctrl-d/u scroll, tab or esc back
 
 answer picker
   j/k enter, 1-9   pick an option     c   write a custom answer
-  n                add a note         esc back
+  n                add a note         s   send the note alone, no pick
+  esc              back
 
 text input: enter sends, alt+enter new line, esc back
 ctrl-d/u scroll the question while answering
@@ -253,7 +255,7 @@ func (m *model) renderPreview(q Question) string {
 		b.WriteString("\n" + errorStyle.Render("Delivery failed: "+q.LastError) + "\n")
 	}
 	if q.Draft != nil {
-		b.WriteString(errorStyle.Render(fmt.Sprintf("Undelivered answer: %s", q.Draft.Choice)))
+		b.WriteString(errorStyle.Render("Undelivered answer: " + cmp.Or(q.Draft.Choice, "(note only)")))
 		if q.Draft.Note != "" {
 			b.WriteString(errorStyle.Render(" (note: " + q.Draft.Note + ")"))
 		}
@@ -395,6 +397,14 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.note.Focus()
 			m.mode = typingNote
 			return m, textinput.Blink
+		case "s":
+			if m.pendingNote == "" {
+				m.status = "Add a note with n first."
+				return m, nil
+			}
+			m.mode = browsing
+			m.status = "Sending…"
+			return m, m.deliver(q.ID, Answer{Note: m.pendingNote})
 		case "esc", "q":
 			m.mode = browsing
 		default:
@@ -492,7 +502,7 @@ func (m model) panel(q Question) string {
 		if m.pendingNote != "" {
 			b.WriteString(dimStyle.Render("note: "+m.pendingNote) + "\n")
 		}
-		b.WriteString(dimStyle.Render("enter/1-9 send · c custom · n note · esc back"))
+		b.WriteString(dimStyle.Render("enter/1-9 send · c custom · n note · s note only · esc back"))
 		return panelStyle.Render(b.String())
 	case typingCustom:
 		return panelStyle.Render("Your answer:\n" + m.custom.View() + "\n" +
