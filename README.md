@@ -7,6 +7,7 @@ to it, and the answer is typed into the asking agent's pane as its next prompt.
 ## Install
 
 ```sh
+git clone https://github.com/Ahoorast/herdr-inbox && cd herdr-inbox
 go build -o ~/.local/bin/inbox .
 ```
 

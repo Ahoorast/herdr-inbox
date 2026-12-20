@@ -1,4 +1,4 @@
-module github.com/tapsell/inbox
+module github.com/Ahoorast/herdr-inbox
 
 go 1.27.1
 
