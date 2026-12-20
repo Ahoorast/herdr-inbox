@@ -25,7 +25,7 @@ Questions live as JSON files in `$XDG_STATE_HOME/inbox/questions/`
 | --- | --- |
 | `j`/`k`, `g`/`G` | move |
 | `/`, `esc` | fuzzy filter (title, body, agent, repo), clear it |
-| `enter` | answer: `j`/`k`+`enter` or `1`-`9` picks, `c` custom answer, `n` note |
+| `enter` | answer: `j`/`k`+`enter` or `1`-`9` picks, `c` custom answer, `n` note, `s` send the note without picking |
 | `o` | jump to the asking agent (`herdr agent focus`) |
 | `d` | dismiss, nothing is sent |
 | `r` | retry an answer whose delivery failed |
