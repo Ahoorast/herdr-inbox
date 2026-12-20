@@ -1,0 +1,49 @@
+# inbox
+
+One screen for every question your herdr agents are waiting on. Agents queue a
+question and end their turn; you answer in a Telescope-like TUI whenever you get
+to it, and the answer is typed into the asking agent's pane as its next prompt.
+
+## Install
+
+```sh
+go build -o ~/.local/bin/inbox .
+```
+
+## Use
+
+```sh
+inbox        # open the TUI
+inbox list   # pending questions, plain text
+```
+
+Questions live as JSON files in `$XDG_STATE_HOME/inbox/questions/`
+(default `~/.local/state/inbox/questions/`). Leaving the TUI loses nothing.
+
+| key | action |
+| --- | --- |
+| `j`/`k`, `g`/`G` | move |
+| `/`, `esc` | fuzzy filter (title, body, agent, repo), clear it |
+| `enter` | answer: `j`/`k`+`enter` or `1`-`9` picks, `c` custom answer, `n` note |
+| `o` | jump to the asking agent (`herdr agent focus`) |
+| `d` | dismiss, nothing is sent |
+| `r` | retry an answer whose delivery failed |
+| `ctrl-d`/`ctrl-u` | scroll preview |
+| `?`, `q` | help, quit |
+
+Delivery runs `herdr agent prompt <pane> "[inbox] Answer to \"<title>\": <choice>"`
+(plus `\nNote: <note>`). A question is marked answered only after herdr accepts
+the prompt. On failure it stays pending with the error and the undelivered answer
+shown, ready for `r`. `INBOX_HERDR_BIN` overrides the herdr binary.
+
+## For agents
+
+```sh
+inbox ask --title "Drop the legacy v1 endpoint?" \
+  --body "Nothing has called /v1/users in 30 days." \
+  --option "Delete it" --option "Keep it" --recommend "Delete it"
+```
+
+`--body -` reads markdown from stdin, `--free` asks for a typed answer instead of
+options. It must run inside a herdr pane. It returns immediately; end your turn and
+the answer arrives as your next prompt. Full details in `inbox ask --help`.
