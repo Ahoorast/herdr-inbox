@@ -20,8 +20,7 @@ const (
 	Dismissed Status = "dismissed"
 )
 
-// Answer is what the user chose. A custom answer is just a Choice that is not one of the options;
-// an empty Choice with a Note replies without picking, to keep the conversation going.
+// Answer is the user's reply: a picked option, a note, or both.
 type Answer struct {
 	Choice string `json:"choice"`
 	Note   string `json:"note,omitempty"`
