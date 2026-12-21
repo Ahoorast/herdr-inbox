@@ -142,10 +142,30 @@ func (m *model) reload() {
 	}
 	if sig.String() != m.signature {
 		m.signature = sig.String()
-		m.list.SetItems(items)
+		before, had := m.selected()
+		if filter := m.list.SetItems(items); filter != nil {
+			m.list, _ = m.list.Update(filter())
+		}
 		m.previewKey = ""
+		if had {
+			m.keepSelected(before.ID)
+		}
 	}
 	m.refreshPreview()
+}
+
+// keepSelected stops an answer in progress from landing on a neighbour when an agent resolves a question.
+func (m *model) keepSelected(id string) {
+	for i, it := range m.list.VisibleItems() {
+		if it.(item).q.ID == id {
+			m.list.Select(i)
+			return
+		}
+	}
+	if m.mode == picking || m.mode == typingNote || m.mode == confirmingDismiss {
+		m.mode = browsing
+		m.status = "That question was just closed in the agent's pane."
+	}
 }
 
 func (m *model) layout() (listW, previewW, bodyH int) {
