@@ -49,3 +49,12 @@ inbox ask --title "Drop the legacy v1 endpoint?" \
 `--body -` reads markdown from stdin, `--free` asks for a typed answer instead of
 options. It must run inside a herdr pane. It returns immediately; end your turn and
 the answer arrives as your next prompt. Full details in `inbox ask --help`.
+
+The user can also answer by typing in the agent's pane. The agent then closes the
+question itself with `inbox resolve ID ANSWER`. To remind it, add `inbox remind` as a
+Claude Code `UserPromptSubmit` hook in `~/.claude/settings.json`: it lists the pane's open
+questions to the agent with each message the user sends.
+
+```json
+{ "hooks": { "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "inbox remind", "timeout": 10 }] }] } }
+```
