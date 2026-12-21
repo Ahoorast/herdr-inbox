@@ -111,7 +111,7 @@ func (s Store) Load(id string) (Question, error) {
 	return q, json.Unmarshal(data, &q)
 }
 
-// Pending returns pending questions, oldest first. Unreadable files are skipped, not fatal:
+// Pending returns pending questions, newest first. Unreadable files are skipped, not fatal:
 // one corrupt file must not hide every other question.
 func (s Store) Pending() ([]Question, error) {
 	entries, err := os.ReadDir(s.Dir)
@@ -132,6 +132,6 @@ func (s Store) Pending() ([]Question, error) {
 			qs = append(qs, q)
 		}
 	}
-	sort.Slice(qs, func(i, j int) bool { return qs[i].CreatedAt.Before(qs[j].CreatedAt) })
+	sort.Slice(qs, func(i, j int) bool { return qs[i].CreatedAt.After(qs[j].CreatedAt) })
 	return qs, nil
 }
