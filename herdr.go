@@ -42,8 +42,10 @@ func herdr(args ...string) (json.RawMessage, error) {
 	return reply.Result, nil
 }
 
+func replyPrefix(q Question) string { return fmt.Sprintf("[inbox] Reply to %q:", q.Title) }
+
 func answerMessage(q Question, a Answer) string {
-	return fmt.Sprintf("[inbox] Reply to %q: %s", q.Title, strings.TrimSpace(a.Choice+"\n"+a.Note))
+	return replyPrefix(q) + " " + strings.TrimSpace(a.Choice+"\n"+a.Note)
 }
 
 // Deliver types the answer into the asking agent's pane. The question is marked answered only

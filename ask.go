@@ -24,6 +24,9 @@ as your next prompt, in the form:
 CHOICE is one of your option labels, NOTE is free text from the user. Either
 can be missing.
 
+The user may also answer by typing in this pane. Then closing the question is your
+job: run inbox resolve ID ANSWER.
+
 Flags:
   --title TEXT      Short one-line title shown in the list (required).
   --body TEXT       Markdown with the context the user needs to decide: what you
@@ -105,7 +108,7 @@ func runAsk(args []string, store Store) error {
 	if err := store.Save(q); err != nil {
 		return err
 	}
-	fmt.Printf("Queued question %s. End your turn now; the user's answer will arrive as your next prompt.\n", q.ID)
+	fmt.Printf("Queued question %s. End your turn now; the user's answer will arrive as your next prompt. If they answer by typing here instead, run: inbox resolve %s ANSWER\n", q.ID, q.ID)
 	return nil
 }
 

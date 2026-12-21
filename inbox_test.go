@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -125,5 +127,41 @@ func TestFailedDeliveryKeepsDraftForRetry(t *testing.T) {
 	}
 	if stored, _ = store.Load(q.ID); stored.Status != Answered || stored.LastError != "" {
 		t.Fatalf("after retry: %+v", stored)
+	}
+}
+
+func remind(t *testing.T, store Store, pane, prompt string) string {
+	t.Helper()
+	t.Setenv("HERDR_PANE_ID", pane)
+	input, _ := json.Marshal(map[string]string{"prompt": prompt})
+	var out strings.Builder
+	if err := runRemind(bytes.NewReader(input), &out, store); err != nil {
+		t.Fatal(err)
+	}
+	return out.String()
+}
+
+func TestAnswerInPaneIsRemindedThenResolved(t *testing.T) {
+	store := Store{Dir: t.TempDir()}
+	q := askOne(t, store, "--title", "Pick", "--option", "A", "--option", "B")
+
+	if out := remind(t, store, "w1:p2", "go with B"); !strings.Contains(out, q.ID) {
+		t.Fatalf("asking pane not reminded: %q", out)
+	}
+	if out := remind(t, store, "w9:p9", "go with B"); out != "" {
+		t.Fatalf("another pane was reminded: %q", out)
+	}
+	if out := remind(t, store, "w1:p2", answerMessage(q, Answer{Choice: "B"})); out != "" {
+		t.Fatalf("inbox's own reply triggered a reminder: %q", out)
+	}
+
+	if err := runResolve([]string{q.ID, "go with B"}, store); err != nil {
+		t.Fatal(err)
+	}
+	if stored, _ := store.Load(q.ID); stored.Status != Answered || stored.Answer != "go with B" {
+		t.Fatalf("after resolve: %+v", stored)
+	}
+	if out := remind(t, store, "w1:p2", "next"); out != "" {
+		t.Fatalf("resolved question still reminded: %q", out)
 	}
 }

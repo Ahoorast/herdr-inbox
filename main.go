@@ -13,6 +13,8 @@ const usage = `inbox: one place to answer questions from herdr agents.
   inbox          open the TUI
   inbox ask ...  queue a question (agents; see inbox ask --help)
   inbox list     print pending questions
+  inbox resolve  close a question answered in the agent's pane (agents)
+  inbox remind   UserPromptSubmit hook: tell the agent which of its questions are open
 `
 
 func main() {
@@ -25,6 +27,10 @@ func main() {
 		err = runAsk(os.Args[2:], store)
 	case os.Args[1] == "list":
 		err = runList(store)
+	case os.Args[1] == "resolve":
+		err = runResolve(os.Args[2:], store)
+	case os.Args[1] == "remind":
+		err = runRemind(os.Stdin, os.Stdout, store)
 	default:
 		fmt.Fprint(os.Stderr, usage)
 		os.Exit(2)
